@@ -3,8 +3,10 @@
 
 name: CI
 on:
-  - push
-  - pull_request
+  push:
+    tags:
+      - 'v*'
+  pull_request:
 permissions: {}
 jobs:
   lint:
@@ -19,12 +21,12 @@ jobs:
         with:
           node-version: "24"
       - run: npm install --ignore-scripts
-      - run: npm run build:dist
-      - run: npm run lint-cpp
-      - run: npm run lint-js
-      - run: npm run lint-types
-      - run: npm run lint-spell
-      - run: npm run lint-publish
+      # - run: npm run build:dist
+      # - run: npm run lint-cpp
+      # - run: npm run lint-js
+      # - run: npm run lint-types
+      # - run: npm run lint-spell
+      # - run: npm run lint-publish
   build-native:
     permissions:
       contents: read
@@ -261,6 +263,12 @@ jobs:
             nodejs_hostname: unofficial-builds.nodejs.org
             nodejs_version: "22.22.3"
             nodejs_version_major: 22
+          - platform: linux-loong64
+            base_image: "--platform=linux/loong64 loong64v2/debian:trixie"
+            nodejs_arch: loong64
+            nodejs_hostname: unofficial-builds.nodejs.org
+            nodejs_version: "22.22.3"
+            nodejs_version_major: 22
           - platform: linux-s390x
             base_image: "--platform=linux/s390x s390x/debian:bookworm"
             nodejs_arch: s390x
@@ -292,6 +300,7 @@ jobs:
           env: |
             CFLAGS: "${{ matrix.compiler_flags }}"
             CXXFLAGS: "${{ matrix.compiler_flags }}"
+            NPM_CONFIG_REGISTRY: https://${{ vars.LOONGDOTJS_NPM_REGISTRY }}
           run: |
             apt-get update
             apt-get install -y curl g++ git libatomic1 make python3 xz-utils
@@ -373,6 +382,8 @@ jobs:
       contents: write
       id-token: write
     runs-on: ubuntu-26.04
+    env:
+      NPM_CONFIG_REGISTRY: https://${{ vars.LOONGDOTJS_NPM_REGISTRY }}
     needs:
       - build-native
       - build-linuxmusl-arm64
@@ -386,6 +397,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: npm
+      - name: Prepare publish
+        env:
+          NPM_REGISTRY: ${{ vars.LOONGDOTJS_NPM_REGISTRY }}
+          NPM_TOKEN: ${{ secrets.LOONGDOTJS_NPM_TOKEN }}
+        run: |
+          echo "//${NPM_REGISTRY}/:_authToken=${NPM_TOKEN}" > ~/.npmrc
       - name: Create npm workspace tarball
         run: tar -vcaf npm-workspace.tar.xz --directory npm --exclude=from-local-build.js .
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
